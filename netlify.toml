@@ -7,7 +7,8 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    # Keep this hash in sync with app.js and its integrity attribute in demo/index.html.
+    Content-Security-Policy = "default-src 'self'; script-src 'sha384-btQ2Ki3YlroqaSjCtB+PI3+yty6y01BZPipLNZdjWQ8CgV0V23ZrAK1QubbENxeY'; style-src 'self'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Referrer-Policy = "no-referrer"
