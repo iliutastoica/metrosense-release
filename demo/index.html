@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, noarchive">
   <meta name="description" content="Try station lookup and service alerts with a fictional MetroSense network.">
   <link rel="canonical" href="https://iliutastoica.github.io/metrosense-demo/">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>MetroSense demo · Station lookup and alerts</title>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
@@ -26,30 +26,28 @@
         <h1>Find a station.<br>Check the line.</h1>
         <p>Look up a stop, see where you can change lines, and check sample service alerts. Stations and alerts are fictional.</p>
       </div>
-      <aside class="network" aria-label="Sample network">
-        <p class="network-title">Sample network</p>
-        <div class="route-strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <ul class="line-key" aria-label="Lines">
-          <li><span class="line-badge" data-line="M1">M1</span> Central</li>
-          <li><span class="line-badge" data-line="M2">M2</span> Riverside</li>
-          <li><span class="line-badge" data-line="M3">M3</span> East</li>
-        </ul>
-      </aside>
+      <section class="network" aria-labelledby="network-title">
+        <h2 id="network-title">Sample network map</h2>
+        <p>Choose a station on this schematic.</p>
+        <p id="network-status" class="count" role="status">Loading sample map…</p>
+        <ul id="network-lines" class="network-lines"></ul>
+      </section>
     </header>
     <noscript><p class="empty">Enable JavaScript to search stations and filter the sample alerts.</p></noscript>
+    <button id="retry-api" class="retry" type="button" hidden>Retry loading sample data</button>
     <div class="desk">
       <section class="panel" aria-labelledby="stations-title">
         <div class="panel-head">
           <h2 id="stations-title">Station lookup</h2>
           <label for="station-query">Search by station name</label>
           <input type="search" id="station-query" maxlength="100" placeholder="Try Civic Square or River Market" autocomplete="off">
-          <p id="station-count" class="count" role="status"></p>
+          <p id="station-count" class="count" role="status">Loading stations…</p>
         </div>
         <ul id="station-list" class="station-list"></ul>
-        <section class="selection" aria-labelledby="detail-title" id="station-detail" hidden>
+        <section class="selection" aria-labelledby="detail-title" id="station-detail" tabindex="-1" hidden>
           <h3 id="detail-title"></h3>
           <p id="detail-summary"></p>
-          <p id="detail-alerts"></p>
+          <p id="detail-alerts" role="status"></p>
         </section>
       </section>
       <section class="panel" aria-labelledby="alerts-title">
@@ -62,7 +60,7 @@
             <option value="M2">M2 · Riverside</option>
             <option value="M3">M3 · East</option>
           </select>
-          <p id="alert-count" class="count" role="status"></p>
+          <p id="alert-count" class="count" role="status">Loading sample alerts…</p>
         </div>
         <ul id="alert-list" class="alert-list"></ul>
       </section>

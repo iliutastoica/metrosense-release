@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertsForLines, findStations } from '../demo/data.js';
+import { alertsForLines, findStations } from './demo-fixtures.js';
 
 describe('MetroSense synthetic demo', () => {
   it('finds station names without case or surrounding space', () => {

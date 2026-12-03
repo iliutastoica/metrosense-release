@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import transit, { config } from '../netlify/functions/transit.mjs';
+
+const api = (path, method, headers) => transit(new Request(`https://metrosense.example/api/v1/${path}`, { method, headers }));
+
+describe('MetroSense shared synthetic API', () => {
+  it('returns a search result to a native HTTP client without an Origin or credentials', async () => {
+    const response = api('stations?q=CiViC%20Sq', 'GET', { Accept: 'application/json' });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toMatch(/^application\/json/);
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=60');
+    expect(response.headers.has('Access-Control-Allow-Origin')).toBe(false);
+    expect(await response.json()).toMatchObject({
+      source: 'synthetic', data: [{ id: 'civic-square', lines: ['M1', 'M2'] }],
+    });
+  });
+
+  it('returns station details with only the associated line alerts', async () => {
+    const response = api('stations/civic-square');
+    expect(await response.json()).toMatchObject({
+      source: 'synthetic', data: { id: 'civic-square', alerts: [{ line: 'M1', state: 'Delay' }] },
+    });
+    expect(api('stations/unknown').status).toBe(404);
+  });
+
+  it('filters alerts and returns an empty list for a line without alerts', async () => {
+    expect(await api('alerts?line=M2').json()).toEqual({ source: 'synthetic', data: [] });
+    expect(await api('alerts?line=M3').json()).toMatchObject({
+      source: 'synthetic', data: [{ line: 'M3', state: 'Planned work' }],
+    });
+  });
+
+  it('rejects invalid filters, unrecognized query keys and repeated or oversized search terms', () => {
+    for (const path of ['alerts?line=M9', 'stations?unexpected=yes', 'stations?q=one&q=two', `stations?q=${'x'.repeat(101)}`, 'stations/civic-square?q=foo']) {
+      const response = api(path);
+      expect(response.status).toBe(400);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+    }
+  });
+
+  it('rejects writes and unknown routes and configures a platform rate limit', () => {
+    const response = api('stations', 'POST');
+    expect(response.status).toBe(405);
+    expect(response.headers.get('Allow')).toBe('GET');
+    expect(api('unknown').status).toBe(404);
+    expect(config).toMatchObject({ path: '/api/v1/*', rateLimit: { windowLimit: 120, windowSize: 60 } });
+  });
+});

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev": "node scripts/serve-demo.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

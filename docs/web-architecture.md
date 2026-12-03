@@ -1,20 +1,29 @@
-# MetroSense web and Android deployment plan
+# MetroSense web and Android deployment
 
-The public demo reads local fictional stations and alerts. It needs no sign-in, API, or provider credentials. Keep that demo available as the portfolio entry point while developing the connected app.
+The connected demo uses fictional stations and alerts. The browser requests them from the Netlify function on its own origin. The public read-only API uses no account or provider credentials. The existing GitHub Pages demo remains available as a standalone portfolio entry point.
 
-## Start with one Netlify site
+## Run on one Netlify site
 
-Import the public repository through the personal GitHub account and set the publish directory to `demo`. A build command is unnecessary for the current static files. When the connected web app is ready, add Netlify Functions and make the browser call same-origin `/api/v1/*` routes.
+Import the public repository through the personal GitHub account. The checked-in `netlify.toml` publishes `demo` and deploys the function from `netlify/functions`. The current static files need no build command. Locally, `npm run dev` serves the UI and invokes the same handler without requiring a Netlify account.
 
 ```mermaid
 flowchart LR
     web["Web UI"] -->|"Same-origin HTTPS"| api["MetroSense API"]
     android["Android app"] -->|"HTTPS"| api
-    api --> cache["Read cache and freshness metadata"]
-    api --> source["Approved data providers"]
+    api --> source["Versioned synthetic fixtures"]
 ```
 
-Android can use the same public HTTPS API contract. Keep stations and alerts read-only where they are intended for public use. Start with `GET /api/v1/stations?q=…`, `GET /api/v1/stations/{id}`, and `GET /api/v1/alerts?line=…`. Limit search length and response sizes, validate station IDs and line values, and include a timestamp and source label. Use a short shared cache, bounded upstream timeouts, and a visible stale-data state. Rate-limit public routes and keep provider credentials in server-side configuration.
+| Route | Result |
+| --- | --- |
+| `GET /api/v1/stations?q=Civic%20Square` | Matching stations. Omit `q` for the network shown in the schematic. |
+| `GET /api/v1/stations/civic-square` | Station details and sample alerts for its lines. |
+| `GET /api/v1/alerts?line=M3` | Alerts for one line. Omit `line` for all sample alerts. |
+
+Successful responses carry `source: "synthetic"` and a `data` field. The handler validates IDs and query parameters, allows GET, and sets a 60-second cache lifetime. The Netlify function config applies a per-IP rate limit. Android can call the same HTTPS routes with a native HTTP client. It needs no Origin or authorization header for this public fixture API.
+
+Run `java scripts/AndroidApiSmoke.java http://127.0.0.1:4173` against the local server, or pass the deployed HTTPS origin. This checks the contract with `HttpURLConnection` on a JVM. A device or emulator run is a separate check.
+
+For provider-backed data, add source timestamps and a visible stale-data state, use bounded upstream timeouts, and keep provider credentials server-side.
 
 ## Split the sites when the backend needs an independent release
 
