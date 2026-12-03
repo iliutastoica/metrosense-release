@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, noarchive">
+  <meta name="description" content="Try station lookup and service alerts with a fictional MetroSense network.">
+  <link rel="canonical" href="https://iliutastoica.github.io/metrosense-demo/">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>MetroSense demo · Station lookup and alerts</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to station lookup</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <span class="wordmark">MetroSense</span>
+      <a href="https://iliutastoica.github.io/work/metrosense-platform/">Project case study <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main class="shell" id="main">
+    <header class="intro">
+      <div>
+        <p class="eyebrow">Synthetic transit demo</p>
+        <h1>Find a station.<br>Check the line.</h1>
+        <p>Look up a stop, see where you can change lines, and check sample service alerts. Stations and alerts are fictional.</p>
+      </div>
+      <aside class="network" aria-label="Sample network">
+        <p class="network-title">Sample network</p>
+        <div class="route-strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <ul class="line-key" aria-label="Lines">
+          <li><span class="line-badge" data-line="M1">M1</span> Central</li>
+          <li><span class="line-badge" data-line="M2">M2</span> Riverside</li>
+          <li><span class="line-badge" data-line="M3">M3</span> East</li>
+        </ul>
+      </aside>
+    </header>
+    <noscript><p class="empty">Enable JavaScript to search stations and filter the sample alerts.</p></noscript>
+    <div class="desk">
+      <section class="panel" aria-labelledby="stations-title">
+        <div class="panel-head">
+          <h2 id="stations-title">Station lookup</h2>
+          <label for="station-query">Search by station name</label>
+          <input type="search" id="station-query" maxlength="100" placeholder="Try Civic Square or River Market" autocomplete="off">
+          <p id="station-count" class="count" role="status"></p>
+        </div>
+        <ul id="station-list" class="station-list"></ul>
+        <section class="selection" aria-labelledby="detail-title" id="station-detail" hidden>
+          <h3 id="detail-title"></h3>
+          <p id="detail-summary"></p>
+          <p id="detail-alerts"></p>
+        </section>
+      </section>
+      <section class="panel" aria-labelledby="alerts-title">
+        <div class="panel-head">
+          <h2 id="alerts-title">Service alerts</h2>
+          <label for="alert-line">Filter alerts by line</label>
+          <select id="alert-line">
+            <option value="">All lines</option>
+            <option value="M1">M1 · Central</option>
+            <option value="M2">M2 · Riverside</option>
+            <option value="M3">M3 · East</option>
+          </select>
+          <p id="alert-count" class="count" role="status"></p>
+        </div>
+        <ul id="alert-list" class="alert-list"></ul>
+      </section>
+    </div>
+  </main>
+  <footer class="shell footer">
+    <p>MetroSense by Iliuta Stoica</p>
+    <a href="https://github.com/iliutastoica/metrosense-release/tree/main/demo">Demo source <span aria-hidden="true">↗</span></a>
+  </footer>
+</body>
+</html>
