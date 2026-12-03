@@ -1,10 +1,48 @@
 # MetroSense
 
-I built MetroSense to explore how riders in Bucharest could use a single map for metro stops, connections and service alerts. This repository publishes the TypeScript decoders that the prototype uses for service alerts, stop-level trip updates and vehicle occupancy. The tests construct their feed messages in code and run without transit access or credentials.
+MetroSense is a React Native prototype for finding Bucharest metro stations, viewing connecting routes and checking service alerts. I designed the station card to leave the map visible while a rider compares connections. The public source here covers the TypeScript decoders and their tests.
 
-Iliuta Stoica conceived MetroSense and designed its architecture, transit features, interaction flows and UI. He used coding agents to assist implementation and review.
+[MetroSense case study](https://iliutastoica.github.io/work/metrosense-platform/) · [Download v0.1.0](https://github.com/iliutastoica/metrosense-release/releases/tag/v0.1.0) · [Release notes](RELEASES.md)
 
-[MetroSense case study](https://iliutastoica.github.io/work/metrosense-platform/) · [Release notes](RELEASES.md) · [Contributing](CONTRIBUTING.md)
+## A station lookup
+
+![Obor station selected in MetroSense, with a station card showing connecting tram, bus and trolleybus routes](docs/images/metrosense-obor.webp)
+
+The Obor station card shows connections over the map in the prototype’s development build. Map data © OpenStreetMap contributors. Basemap © CARTO.
+
+![Map options with metro line checkboxes and an accessibility layer](docs/images/metrosense-map-options.webp)
+
+The map options let a rider choose which lines to display and turn the accessibility layer on or off. Map data © OpenStreetMap contributors. Basemap © CARTO.
+
+```mermaid
+flowchart LR
+    map["Open the map"] --> station["Select a station"]
+    station --> connections["Read the station card and connecting routes"]
+    map --> layers["Open map options"]
+    layers --> access["Filter lines or show the accessibility layer"]
+```
+
+## From feed bytes to rider information
+
+The prototype receives GTFS-Realtime bytes at the backend. The backend calls the relevant decoder and sends a JSON projection to the mobile interface. This snapshot contains the three decoder steps.
+
+```mermaid
+flowchart LR
+    feed["GTFS-Realtime bytes"] --> decoder{"Select a decoder"}
+    decoder --> alerts["Service alerts"]
+    decoder --> trips["Stop-level trip updates"]
+    decoder --> occupancy["Vehicle occupancy"]
+    alerts --> json["Backend projects decoded fields to JSON"]
+    trips --> json
+    occupancy --> json
+    json --> app["Mobile interface"]
+```
+
+| Decoder | What it reads |
+| --- | --- |
+| [Service alerts](src/gtfsRtServiceAlerts.ts) | Affected services, active periods, translated messages, and alert details. |
+| [Trip updates](src/gtfsRtTripUpdates.ts) | Trip and stop identifiers with arrival or departure updates. |
+| [Vehicle occupancy](src/gtfsRtVehicleOccupancy.ts) | Vehicle and trip context, stop status, and occupancy when supplied by the feed. |
 
 ## Run the checks
 
@@ -16,10 +54,16 @@ npm run check
 npm test
 ```
 
-The decoders accept GTFS-Realtime message bytes. The tests cover route, stop and vehicle fields, plus behavior for missing, truncated and malformed messages. This release covers the decoders and their tests. The mobile app, backend and live integrations are outside its scope.
+The tests construct feed messages from scratch. They cover normal decoding, missing optional fields, and malformed or truncated input without requesting a live transit feed or using credentials.
 
-## Data and map credits
+## Related map project
 
-The wire format follows the [GTFS-Realtime reference](https://gtfs.org/documentation/realtime/reference/). The MetroSense prototype uses Bucharest regional transit data distributed by [TPBI](https://gtfs.tpbi.ro/), with Metrorex and STB as the operators for the services described in the case study. The linked case-study captures credit [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [CARTO](https://carto.com/attribution/index.html). Those datasets, tiles and images retain their own terms.
+[Bucharest Metro in 3D](https://iliutastoica.github.io/work/bucharest-metro-3d/) is a separate browser map. It uses MapLibre to display metro lines, station connections and lift markers. The [GeoLibre export guide](https://github.com/iliutastoica/GeoLibre-gis-platform/tree/main/docs/examples/bucharest-metro) includes two Python generators that read the local static GTFS archive for a route map and simulated train playback.
 
-See [Rights and attribution](RIGHTS.md) for reuse permissions.
+## Credits and contribution
+
+Iliuta Stoica conceived MetroSense and designed its architecture, transit features, interaction flows and UI. He used coding agents to assist implementation and review.
+
+The decoders follow the [GTFS-Realtime reference](https://gtfs.org/documentation/realtime/reference/). The prototype uses Bucharest regional transit data distributed by [TPBI](https://gtfs.tpbi.ro/), with Metrorex and STB as the operators for the services described in the case study. The captures use [OpenStreetMap data](https://www.openstreetmap.org/copyright) and a [CARTO basemap](https://carto.com/attribution/index.html). The source data, tiles and images retain their own terms.
+
+[Contributing](CONTRIBUTING.md) · [Rights and attribution](RIGHTS.md)
