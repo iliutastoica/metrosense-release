@@ -1,6 +1,6 @@
 # MetroSense
 
-MetroSense is a React Native prototype for finding Bucharest metro stations, viewing connecting routes and checking service alerts. I designed the station card to leave the map visible while a rider compares connections. The public source here covers the TypeScript decoders and their tests.
+MetroSense is a React Native prototype for finding Bucharest metro stations, viewing connecting routes and checking service alerts. I designed the station card to leave the map visible while a rider compares connections. This repository contains the standalone web demo, the TypeScript transit decoders, and their tests.
 
 [Try the web demo](https://iliutastoica.github.io/metrosense-demo/) · [MetroSense case study](https://iliutastoica.github.io/work/metrosense-platform/) · [Download v0.1.0](https://github.com/iliutastoica/metrosense-release/releases/tag/v0.1.0) · [Release notes](RELEASES.md)
 
