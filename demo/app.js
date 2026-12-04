@@ -45,7 +45,7 @@ async function load(kind, path, render, showError) {
     });
     if (!response.ok) throw new Error('Sample data unavailable');
     const body = await response.json();
-    const expectedSource = kind === 'alerts' ? 'synthetic' : 'openstreetmap';
+    const expectedSource = kind === 'alerts' ? 'synthetic' : kind === 'schedule' ? 'tpbi-schedule' : 'openstreetmap';
     if (body.source !== expectedSource) throw new Error('Unexpected data source');
     if (!controller.signal.aborted) {
       render(body.data);
@@ -82,6 +82,7 @@ function showStation(station, fromMap = false) {
   get('detail-alerts').textContent = 'Loading station details…';
   detail.hidden = false;
   if (fromMap) detail.focus();
+  refreshSchedule();
   return load('detail', `/api/v2/stations/${encodeURIComponent(station.id)}`, (data) => {
     get('detail-summary').textContent = `${data.lines.join(' · ')}. ${data.access}.`;
     get('detail-alerts').textContent = 'Live station alerts are not available in this demo.';
@@ -145,6 +146,11 @@ function renderTiles() {
 function applyMapView() {
   network.setAttribute('viewBox', `${mapView.x} ${mapView.y} ${mapView.width} ${mapView.height}`);
   for (const marker of network.querySelectorAll('.map-marker')) marker.setAttribute('r', String(4 * mapView.width / 800));
+  for (const train of network.querySelectorAll('.map-train')) {
+    const size = 6 * mapView.width / 800;
+    train.setAttribute('x', String(Number(train.dataset.x) - size / 2)); train.setAttribute('y', String(Number(train.dataset.y) - size / 2));
+    train.setAttribute('width', String(size)); train.setAttribute('height', String(size));
+  }
   renderTiles();
 }
 function scaleMap(factor) {
@@ -260,6 +266,37 @@ function renderAlerts(results) {
   if (!results.length) alertList.append(element('li', 'No sample alerts on this line.', 'empty'));
 }
 
+function renderSchedule(data) {
+  const namespace = 'http://www.w3.org/2000/svg';
+  const group = document.createElementNS(namespace, 'g');
+  group.setAttribute('class', 'train-layer');
+  for (const train of data.trains) {
+    const marker = document.createElementNS(namespace, 'rect');
+    const [x,y] = project(train.coordinates), size = 6 * mapView.width / 800;
+    marker.dataset.x = x; marker.dataset.y = y;
+    marker.setAttribute('x', x - size / 2); marker.setAttribute('y', y - size / 2);
+    marker.setAttribute('width', size); marker.setAttribute('height', size);
+    marker.setAttribute('class', 'map-train');
+    const title = document.createElementNS(namespace, 'title');
+    title.textContent = `Estimated ${train.line} train towards ${train.destination}; not live`;
+    marker.append(title); group.append(marker);
+  }
+  network.querySelector('.train-layer')?.remove(); network.append(group);
+  get('train-status').textContent = data.valid ? `${data.trains.length} estimated scheduled trains · TPBI snapshot ${data.snapshot} · not live` : 'The timetable snapshot has expired; train estimates are unavailable.';
+  const list = get('departures');
+  list.replaceChildren();
+  if (!selectedStation) return;
+  if (!data.valid) list.append(element('li','Timetable unavailable: the snapshot has expired.'));
+  else if (!data.departures.length) list.append(element('li','No departures found in the next hour in this snapshot.'));
+  else for (const departure of data.departures.slice(0, 6)) {
+    const minutes = Math.ceil(departure.waitSeconds / 60);
+    list.append(element('li', `${departure.line} towards ${departure.destination} · ${minutes} min${departure.platform ? ` · platform ${departure.platform}` : ''}${departure.estimated ? ' · estimated time' : ' · scheduled time'}`));
+  }
+}
+function refreshSchedule() {
+  const query = selectedStation ? `?${new URLSearchParams({station:selectedStation.id})}` : '';
+  return load('schedule', `/api/v2/schedule${query}`, renderSchedule, () => {get('train-status').textContent = 'Scheduled trains could not load.'; get('departures').replaceChildren(element('li','Departures unavailable.'));});
+}
 const refreshMap = () => load('map', '/api/v2/map', renderMap, () => {
   get('network-status').textContent = 'The map could not load.';
 });
@@ -286,10 +323,13 @@ query.addEventListener('input', () => {
 alertLine.addEventListener('change', refreshAlerts);
 retry.addEventListener('click', () => {
   if (failures.has('map')) refreshMap();
+  if (failures.has('schedule')) refreshSchedule();
   if (failures.has('stations')) refreshStations();
   if (failures.has('alerts')) refreshAlerts();
   if (failures.has('detail') && selectedStation) showStation(selectedStation);
 });
 refreshMap();
+refreshSchedule();
+setInterval(() => { if (!document.hidden) refreshSchedule(); }, 60000);
 refreshStations();
 refreshAlerts();
