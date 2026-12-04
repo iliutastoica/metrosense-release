@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, noarchive">
-  <meta name="description" content="Try station lookup and service alerts with a fictional MetroSense network.">
+  <meta name="description" content="Explore Bucharest metro stations and view sample service alerts.">
   <link rel="canonical" href="https://iliutastoica.github.io/metrosense-demo/">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>MetroSense demo · Station lookup and alerts</title>
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js" integrity="sha384-btQ2Ki3YlroqaSjCtB+PI3+yty6y01BZPipLNZdjWQ8CgV0V23ZrAK1QubbENxeY"></script>
+  <script type="module" src="./app.js" integrity="sha384-F3nYHwa5qr832BG+YP+2e1Z522GUAt7C6UapNH0t02Awo+js+cv0GPqhti2g6Mi6"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to station lookup</a>
@@ -22,15 +22,18 @@
   <main class="shell" id="main">
     <header class="intro">
       <div>
-        <p class="eyebrow">Synthetic transit demo</p>
+        <p class="eyebrow">Bucharest metro explorer</p>
         <h1>Find a station.<br>Check the line.</h1>
-        <p>Look up a stop, see where you can change lines, and check sample service alerts. Stations and alerts are fictional.</p>
+        <p>Explore the Bucharest metro network and look up a station. Service alerts are fictional examples, not live information.</p>
       </div>
       <section class="network" aria-labelledby="network-title">
-        <h2 id="network-title">Sample network map</h2>
-        <p>Choose a station on this schematic.</p>
-        <p id="network-status" class="count" role="status">Loading sample map…</p>
-        <ul id="network-lines" class="network-lines"></ul>
+        <h2 id="network-title">Bucharest metro map</h2>
+        <p>Routes, station positions and selected streets from OpenStreetMap. For touch or keyboard access, use the station selector below; you can also select a map marker.</p>
+        <p id="network-status" class="count" role="status">Loading map…</p>
+        <svg id="network-map" class="network-map" viewBox="0 0 800 520" role="img" aria-labelledby="map-title map-description"><title id="map-title">Bucharest metro and streets</title><desc id="map-description">Metro routes and stations are shown over selected street lines. Choose a station below for its details.</desc></svg>
+        <label for="map-station">Choose a station on the map</label>
+        <select id="map-station"><option value="">Select a station</option></select>
+        <p class="map-credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></p>
       </section>
     </header>
     <noscript><p class="empty">Enable JavaScript to search stations and filter the sample alerts.</p></noscript>
@@ -40,10 +43,10 @@
         <div class="panel-head">
           <h2 id="stations-title">Station lookup</h2>
           <label for="station-query">Search by station name</label>
-          <input type="search" id="station-query" maxlength="100" placeholder="Try Civic Square or River Market" autocomplete="off">
+          <input type="search" id="station-query" maxlength="100" placeholder="Try Obor or Eroilor" autocomplete="off">
           <p id="station-count" class="count" role="status">Loading stations…</p>
         </div>
-        <ul id="station-list" class="station-list"></ul>
+        <div class="station-results" role="region" aria-label="Station search results" tabindex="0"><ul id="station-list" class="station-list"></ul></div>
         <section class="selection" aria-labelledby="detail-title" id="station-detail" tabindex="-1" hidden>
           <h3 id="detail-title"></h3>
           <p id="detail-summary"></p>
@@ -56,9 +59,9 @@
           <label for="alert-line">Filter alerts by line</label>
           <select id="alert-line">
             <option value="">All lines</option>
-            <option value="M1">M1 · Central</option>
-            <option value="M2">M2 · Riverside</option>
-            <option value="M3">M3 · East</option>
+            <option value="M1">M1</option>
+            <option value="M2">M2</option>
+            <option value="M3">M3</option>
           </select>
           <p id="alert-count" class="count" role="status">Loading sample alerts…</p>
         </div>

@@ -12,7 +12,7 @@ const files = new Map([
 
 createServer(async (req, res) => {
   const url = new URL(req.url, origin);
-  if (url.pathname.startsWith('/api/v1/')) {
+  if (url.pathname.startsWith('/api/v1/') || url.pathname.startsWith('/api/v2/')) {
     const response = transit(new Request(url, { method: req.method }));
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(await response.text());
