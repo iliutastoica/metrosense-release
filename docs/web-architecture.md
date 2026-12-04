@@ -1,6 +1,6 @@
 # MetroSense web and Android deployment
 
-The connected demo uses fictional stations and alerts. The browser requests them from the Netlify function on its own origin. The public read-only API uses no account or provider credentials. The existing GitHub Pages demo remains available as a standalone portfolio entry point.
+The connected demo uses a static OpenStreetMap snapshot of Bucharest metro stations, routes and selected streets, plus fictional alerts. The browser requests them from the Netlify function on its own origin. The public read-only API uses no account or provider credentials. The existing GitHub Pages demo remains available as a standalone portfolio entry point.
 
 ## Run on one Netlify site
 
@@ -10,16 +10,19 @@ Import the public repository through the personal GitHub account. The checked-in
 flowchart LR
     web["Web UI"] -->|"Same-origin HTTPS"| api["MetroSense API"]
     android["Android app"] -->|"HTTPS"| api
-    api --> source["Versioned synthetic fixtures"]
+    api --> source["OpenStreetMap snapshot and synthetic alerts"]
 ```
 
 | Route | Result |
 | --- | --- |
-| `GET /api/v1/stations?q=Civic%20Square` | Matching stations. Omit `q` for the network shown in the schematic. |
+| `GET /api/v2/map` | OpenStreetMap route geometry, selected streets, stations and attribution. |
+| `GET /api/v2/stations?q=Obor` | Matching Bucharest stations. |
+| `GET /api/v2/stations/obor` | Station details. Accessibility and live alerts are unavailable. |
+| `GET /api/v1/stations?q=Civic%20Square` | Matching stations. Omit `q` for the legacy fictional network. |
 | `GET /api/v1/stations/civic-square` | Station details and sample alerts for its lines. |
 | `GET /api/v1/alerts?line=M3` | Alerts for one line. Omit `line` for all sample alerts. |
 
-Successful responses carry `source: "synthetic"` and a `data` field. The handler validates IDs and query parameters, allows GET, and sets a 60-second cache lifetime. The Netlify function config applies a per-IP rate limit. Android can call the same HTTPS routes with a native HTTP client. It needs no Origin or authorization header for this public fixture API.
+Successful v2 responses carry `source: "openstreetmap"`, while v1 responses carry `source: "synthetic"`. Both contain a `data` field. The handler validates IDs and query parameters, allows GET, and sets a 60-second cache lifetime. The Netlify function config applies a per-IP rate limit. Android can call the same HTTPS routes with a native HTTP client. These public endpoints need no Origin or authorization header.
 
 Run `java scripts/AndroidApiSmoke.java http://127.0.0.1:4173` against the local server, or pass the deployed HTTPS origin. This checks the contract with `HttpURLConnection` on a JVM. A device or emulator run is a separate check.
 

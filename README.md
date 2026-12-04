@@ -2,11 +2,11 @@
 
 MetroSense is a React Native prototype for finding Bucharest metro stations, viewing connecting routes and checking service alerts. I designed the station card to leave the map visible while a rider compares connections. This repository contains the standalone web demo, the TypeScript transit decoders, and their tests.
 
-[Try the standalone Pages demo](https://iliutastoica.github.io/metrosense-demo/) · [MetroSense case study](https://iliutastoica.github.io/work/metrosense-platform/) · [Download v0.1.0](https://github.com/iliutastoica/metrosense-release/releases/tag/v0.1.0) · [Release notes](RELEASES.md)
+[Try the connected web demo](https://metrosense-bucharest-iliuta.netlify.app/) · [MetroSense case study](https://iliutastoica.github.io/work/metrosense-platform/) · [Download v0.1.0](https://github.com/iliutastoica/metrosense-release/releases/tag/v0.1.0) · [Release notes](RELEASES.md)
 
 ## Try station lookup and alerts
 
-In the connected demo, choose a station on the schematic map or search for **Civic Square** to see a sample interchange and its line alerts. In Service alerts, choose **M2** for the empty state or **M3** for planned work. The connected demo reads fictional stations and alerts from a same-origin API.
+Choose a station on the Bucharest map or search for **Obor** to see its metro lines. The map shows a static OpenStreetMap snapshot with selected streets and metro routes. Station accessibility is unverified. Service alerts are fictional examples, not current travel information. The connected demo reads both datasets from a same-origin API. [Map data and attribution](docs/bucharest-data.md).
 
 Run `npm run dev` in the repository root and open `http://127.0.0.1:4173/` to try the [demo source](demo/) and the same function handler used by Netlify. See the [web and Android deployment notes](docs/web-architecture.md) for the routes and a native HTTP contract probe.
 

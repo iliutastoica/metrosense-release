@@ -4,6 +4,14 @@ import transit, { config } from '../netlify/functions/transit.mjs';
 const api = (path, method, headers) => transit(new Request(`https://metrosense.example/api/v1/${path}`, { method, headers }));
 
 describe('MetroSense shared synthetic API', () => {
+  it('serves Bucharest geography and station lookup to originless clients', async () => {
+    const map = transit(new Request('https://metrosense.example/api/v2/map'));
+    const mapBody = await map.json();
+    expect(mapBody.source).toBe('openstreetmap');
+    expect(mapBody.data.routes.features.length).toBeGreaterThan(1);
+    const stations = transit(new Request('https://metrosense.example/api/v2/stations?q=Obor'));
+    expect(await stations.json()).toMatchObject({source: 'openstreetmap', data: [{name: 'Obor'}]});
+  });
   it('returns a search result to a native HTTP client without an Origin or credentials', async () => {
     const response = api('stations?q=CiViC%20Sq', 'GET', { Accept: 'application/json' });
     expect(response.status).toBe(200);
@@ -43,6 +51,6 @@ describe('MetroSense shared synthetic API', () => {
     expect(response.status).toBe(405);
     expect(response.headers.get('Allow')).toBe('GET');
     expect(api('unknown').status).toBe(404);
-    expect(config).toMatchObject({ path: '/api/v1/*', rateLimit: { windowLimit: 120, windowSize: 60 } });
+    expect(config).toMatchObject({ path: ['/api/v1/*', '/api/v2/*'], rateLimit: { windowLimit: 120, windowSize: 60 } });
   });
 });

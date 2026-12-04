@@ -1,7 +1,8 @@
 const get = (id) => document.getElementById(id);
 const query = get('station-query');
 const stationList = get('station-list');
-const network = get('network-lines');
+const network = get('network-map');
+const mapStation = get('map-station');
 const alertLine = get('alert-line');
 const alertList = get('alert-list');
 const retry = get('retry-api');
@@ -44,7 +45,8 @@ async function load(kind, path, render, showError) {
     });
     if (!response.ok) throw new Error('Sample data unavailable');
     const body = await response.json();
-    if (body.source !== 'synthetic') throw new Error('Unexpected data source');
+    const expectedSource = kind === 'alerts' ? 'synthetic' : 'openstreetmap';
+    if (body.source !== expectedSource) throw new Error('Unexpected data source');
     if (!controller.signal.aborted) {
       render(body.data);
       failures.delete(kind);
@@ -65,6 +67,10 @@ function updateSelection() {
   for (const button of document.querySelectorAll('button[data-station]')) {
     button.setAttribute('aria-pressed', String(button.dataset.station === selectedStation?.id));
   }
+  for (const marker of network.querySelectorAll('[data-station]')) {
+    marker.classList.toggle('selected', marker.dataset.station === selectedStation?.id);
+  }
+  mapStation.value = selectedStation?.id ?? '';
 }
 
 function showStation(station, fromMap = false) {
@@ -76,11 +82,9 @@ function showStation(station, fromMap = false) {
   get('detail-alerts').textContent = 'Loading station details…';
   detail.hidden = false;
   if (fromMap) detail.focus();
-  return load('detail', `/api/v1/stations/${encodeURIComponent(station.id)}`, (data) => {
+  return load('detail', `/api/v2/stations/${encodeURIComponent(station.id)}`, (data) => {
     get('detail-summary').textContent = `${data.lines.join(' · ')}. ${data.access}.`;
-    get('detail-alerts').textContent = data.alerts.length
-      ? `Sample line alerts: ${data.alerts.map(({ line, state }) => `${line} ${state.toLowerCase()}`).join(', ')}.`
-      : 'No sample alerts on this line.';
+    get('detail-alerts').textContent = 'Live station alerts are not available in this demo.';
   }, () => { get('detail-alerts').textContent = 'Station details could not load.'; });
 }
 
@@ -100,23 +104,42 @@ function stationButton(station, fromMap = false) {
   return button;
 }
 
-function renderMap(stations) {
-  network.replaceChildren(...Array.from(alertLine.options).filter(({ value }) => value).map(({ value, text }) => {
-    const row = element('li', '', 'network-line');
-    row.dataset.line = value;
-    const stops = element('ul', '', 'map-stops');
-    stops.setAttribute('aria-label', text);
-    for (const station of stations.filter(({ lines }) => lines.includes(value))) {
-      const stop = element('li', '');
-      stop.append(stationButton(station, true));
-      stops.append(stop);
+function renderMap({roads, routes, stations, snapshot}) {
+  const namespace = 'http://www.w3.org/2000/svg';
+  const project = ([lon, lat]) => [((lon - 25.98) / .24 * 800).toFixed(1), ((44.515 - lat) / .18 * 520).toFixed(1)];
+  const layers = document.createElementNS(namespace, 'g');
+  for (const [collection, className] of [[roads, 'map-road'], [routes, 'map-route']]) {
+    for (const feature of collection.features) {
+      if (feature.geometry.type !== 'LineString') continue;
+      const line = document.createElementNS(namespace, 'polyline');
+      line.setAttribute('points', feature.geometry.coordinates.map(project).map(pair => pair.join(',')).join(' '));
+      line.setAttribute('class', className);
+      if (feature.properties.line) line.dataset.line = feature.properties.line;
+      layers.append(line);
     }
-    const label = element('span', text.split(' · ')[1], 'map-line-label');
-    label.prepend(lineBadge(value));
-    row.append(label, stops);
-    return row;
-  }));
-  get('network-status').textContent = '';
+  }
+  for (const station of stations) {
+    const marker = document.createElementNS(namespace, 'circle');
+    const [x, y] = project(station.coordinates);
+    marker.setAttribute('cx', x);
+    marker.setAttribute('cy', y);
+    marker.setAttribute('r', '4');
+    marker.setAttribute('class', 'map-marker');
+    marker.dataset.station = station.id;
+    const title = document.createElementNS(namespace, 'title');
+    title.textContent = station.name;
+    marker.append(title);
+    marker.addEventListener('click', () => showStation(station, true));
+    layers.append(marker);
+  }
+  network.querySelector('g')?.remove();
+  network.append(layers);
+  mapStation.replaceChildren(new Option('Select a station', ''), ...stations.map(station => new Option(station.name, station.id)));
+  mapStation.onchange = () => {
+    const station = stations.find(item => item.id === mapStation.value);
+    if (station) showStation(station, true);
+  };
+  get('network-status').textContent = `OpenStreetMap snapshot ${snapshot.slice(0, 10)}. Select a station below.`;
 }
 
 function renderStations(results) {
@@ -141,10 +164,10 @@ function renderAlerts(results) {
   if (!results.length) alertList.append(element('li', 'No sample alerts on this line.', 'empty'));
 }
 
-const refreshMap = () => load('map', '/api/v1/stations', renderMap, () => {
-  get('network-status').textContent = 'The sample map could not load.';
+const refreshMap = () => load('map', '/api/v2/map', renderMap, () => {
+  get('network-status').textContent = 'The map could not load.';
 });
-const refreshStations = () => load('stations', `/api/v1/stations?${new URLSearchParams({ q: query.value })}`, renderStations, () => {
+const refreshStations = () => load('stations', `/api/v2/stations?${new URLSearchParams({ q: query.value })}`, renderStations, () => {
   get('station-count').textContent = 'Stations could not load.';
   stationList.replaceChildren();
 });

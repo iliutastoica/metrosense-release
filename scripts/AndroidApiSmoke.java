@@ -12,7 +12,9 @@ class AndroidApiSmoke {
         check(base + "/api/v1/alerts?line=M2", 200, "\"data\":[]");
         check(base + "/api/v1/alerts?line=M3", 200, "\"state\":\"Planned work\"");
         check(base + "/api/v1/stations/unknown", 404, "\"error\"");
-        System.out.println("Five originless HttpURLConnection API checks passed.");
+        check(base + "/api/v2/stations?q=Obor", 200, "\"name\":\"Obor\"");
+        check(base + "/api/v2/stations/obor", 200, "\"source\":\"openstreetmap\"");
+        System.out.println("Seven originless HttpURLConnection API checks passed.");
     }
 
     private static void check(String url, int status, String expected) throws Exception {

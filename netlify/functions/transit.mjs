@@ -1,4 +1,10 @@
 import { alertsForLines, findStations, stations } from '../../src/demo-fixtures.js';
+import bucharest from '../../src/bucharest-data.js';
+const bucharestStations = bucharest.stations.map((station) => ({
+  ...station,
+  id: station.name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+  access: 'Accessibility information is not verified',
+}));
 
 const lines = new Set(stations.flatMap((station) => station.lines));
 
@@ -31,6 +37,26 @@ export default function transit(request) {
   }
 
   const { pathname, searchParams } = new URL(request.url);
+  if (pathname === '/api/v2/map') {
+    if (searchParams.size) return invalidQuery();
+    return json(200, { source: 'openstreetmap', data: {
+      routes: bucharest.routes, roads: bucharest.roads, stations: bucharestStations,
+      attribution: bucharest.source, license: bucharest.license, snapshot: bucharest.osmFetchedAt,
+    } });
+  }
+  if (pathname === '/api/v2/stations') {
+    const query = searchParams.get('q') ?? '';
+    if (!hasOnly(searchParams, 'q') || query.length > 100) return invalidQuery();
+    const keyword = query.trim().toLocaleLowerCase('ro');
+    return json(200, { source: 'openstreetmap', data: bucharestStations.filter(({name}) => name.toLocaleLowerCase('ro').includes(keyword)) });
+  }
+  const bucharestId = /^\/api\/v2\/stations\/([a-z0-9-]{1,60})$/.exec(pathname)?.[1];
+  if (bucharestId) {
+    if (searchParams.size) return invalidQuery();
+    const station = bucharestStations.find(({id}) => id === bucharestId);
+    if (station) return json(200, {source: 'openstreetmap', data: {...station, alerts: []}});
+    return json(404, {error: 'Station not found.'});
+  }
   if (pathname === '/api/v1/stations') {
     const query = searchParams.get('q') ?? '';
     if (!hasOnly(searchParams, 'q') || query.length > 100) return invalidQuery();
@@ -54,6 +80,6 @@ export default function transit(request) {
 }
 
 export const config = {
-  path: '/api/v1/*',
+  path: ['/api/v1/*', '/api/v2/*'],
   rateLimit: { windowLimit: 120, windowSize: 60, aggregateBy: ['ip', 'domain'] },
 };
