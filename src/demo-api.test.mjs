@@ -31,6 +31,32 @@ describe('MetroSense shared synthetic API', () => {
     });
   });
 
+  it('allows the web UI origin and answers CORS preflight without enabling credentials', async () => {
+    const origin = 'https://metrosense-bucharest-iliuta.netlify.app';
+    const response = transit(new Request('https://metrosense-api.example/api/v2/map', {
+      headers: { Origin: origin, Accept: 'application/json' },
+    }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+    expect(response.headers.get('Vary')).toBe('Origin');
+    expect(response.headers.has('Access-Control-Allow-Credentials')).toBe(false);
+
+    const preflight = transit(new Request('https://metrosense-api.example/api/v2/map', {
+      method: 'OPTIONS',
+      headers: { Origin: origin, 'Access-Control-Request-Method': 'GET' },
+    }));
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get('Access-Control-Allow-Methods')).toBe('GET, OPTIONS');
+  });
+
+  it('rejects explicit browser origins outside the UI allowlist', () => {
+    const response = transit(new Request('https://metrosense-api.example/api/v2/map', {
+      headers: { Origin: 'https://other.example' },
+    }));
+    expect(response.status).toBe(403);
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+
   it('returns station details with only the associated line alerts', async () => {
     const response = api('stations/civic-square');
     expect(await response.json()).toMatchObject({
@@ -57,7 +83,7 @@ describe('MetroSense shared synthetic API', () => {
   it('rejects writes and unknown routes and configures a platform rate limit', () => {
     const response = api('stations', 'POST');
     expect(response.status).toBe(405);
-    expect(response.headers.get('Allow')).toBe('GET');
+    expect(response.headers.get('Allow')).toBe('GET, OPTIONS');
     expect(api('unknown').status).toBe(404);
     expect(config).toMatchObject({ path: ['/api/v1/*', '/api/v2/*'], rateLimit: { windowLimit: 120, windowSize: 60 } });
   });
