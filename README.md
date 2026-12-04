@@ -6,7 +6,7 @@ MetroSense is a React Native prototype for finding Bucharest metro stations, vie
 
 ## Try station lookup and alerts
 
-Choose a station on the Bucharest map or search for **Obor** to see its metro lines. The map shows a static OpenStreetMap snapshot with selected streets and metro routes. Station accessibility is unverified. Service alerts are fictional examples, not current travel information. The connected demo reads both datasets from a same-origin API. [Map data and attribution](docs/bucharest-data.md).
+Choose a station on the Bucharest map or search for **Obor** to see its metro lines. The map uses an OpenStreetMap snapshot of selected streets and metro routes; drag or use the controls to pan, zoom and reset. Station accessibility is unverified. Service alerts are fictional examples, not current travel information. The connected demo reads both datasets from a same-origin API. [Map data and attribution](docs/bucharest-data.md).
 
 Run `npm run dev` in the repository root and open `http://127.0.0.1:4173/` to try the [demo source](demo/) and the same function handler used by Netlify. See the [web and Android deployment notes](docs/web-architecture.md) for the routes and a native HTTP contract probe.
 

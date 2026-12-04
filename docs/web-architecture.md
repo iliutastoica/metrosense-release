@@ -1,6 +1,6 @@
 # MetroSense web and Android deployment
 
-The connected demo uses a static OpenStreetMap snapshot of Bucharest metro stations, routes and selected streets, plus fictional alerts. The browser requests them from the Netlify function on its own origin. The public read-only API uses no account or provider credentials. The existing GitHub Pages demo remains available as a standalone portfolio entry point.
+The connected demo uses a static OpenStreetMap snapshot of Bucharest metro stations, routes and selected streets, plus fictional alerts. The SVG map supports pointer dragging and accessible pan, zoom and reset controls. The browser requests them from the Netlify function on its own origin. The public read-only API uses no account or provider credentials. The existing GitHub Pages demo remains available as a standalone portfolio entry point.
 
 ## Run on one Netlify site
 
