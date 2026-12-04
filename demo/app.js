@@ -1,4 +1,6 @@
 const get = (id) => document.getElementById(id);
+const apiBase = document.querySelector('meta[name="metrosense-api-base"]')?.content || location.origin;
+const apiUrl = (path) => new URL(path, apiBase).toString();
 const query = get('station-query');
 const stationList = get('station-list');
 const network = get('network-map');
@@ -39,7 +41,7 @@ async function load(kind, path, render, showError) {
   controllers.set(kind, controller);
 
   try {
-    const response = await fetch(path, {
+    const response = await fetch(apiUrl(path), {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
       headers: { Accept: 'application/json' },
     });

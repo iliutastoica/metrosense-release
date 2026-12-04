@@ -8,24 +8,41 @@ const bucharestStations = bucharest.stations.map((station) => ({
 }));
 
 const lines = new Set(stations.flatMap((station) => station.lines));
+const allowedOrigins = new Set([
+  'https://metrosense-bucharest-iliuta.netlify.app',
+  'http://127.0.0.1:4173',
+  'http://localhost:4173',
+]);
 
-function json(status, body, headers = {}) {
+function corsHeaders(origin) {
+  if (!allowedOrigins.has(origin)) return { Vary: 'Origin' };
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Accept',
+    'Access-Control-Max-Age': '600',
+    Vary: 'Origin',
+  };
+}
+
+function json(request, status, body, headers = {}) {
   return Response.json(body, {
     status,
     headers: {
       'Cache-Control': status === 200 ? 'public, max-age=60' : 'no-store',
       'X-Content-Type-Options': 'nosniff',
+      ...corsHeaders(request.headers.get('origin')),
       ...headers,
     },
   });
 }
 
-function ok(data) {
-  return json(200, { source: 'synthetic', data });
+function ok(request, data) {
+  return json(request, 200, { source: 'synthetic', data });
 }
 
-function invalidQuery() {
-  return json(400, { error: 'Invalid query parameters.' });
+function invalidQuery(request) {
+  return json(request, 400, { error: 'Invalid query parameters.' });
 }
 
 function hasOnly(params, key) {
@@ -33,58 +50,68 @@ function hasOnly(params, key) {
 }
 
 export default function transit(request) {
+  const origin = request.headers.get('origin');
+  if (origin && !allowedOrigins.has(origin)) {
+    return json(request, 403, { error: 'Browser origin not allowed.' });
+  }
+
+  if (request.method === 'OPTIONS') {
+    if (!origin) return json(request, 403, { error: 'Origin required for preflight.' });
+    return new Response(null, { status: 204, headers: corsHeaders(origin) });
+  }
+
   if (request.method !== 'GET') {
-    return json(405, { error: 'Use GET.' }, { Allow: 'GET' });
+    return json(request, 405, { error: 'Use GET.' }, { Allow: 'GET, OPTIONS' });
   }
 
   const { pathname, searchParams } = new URL(request.url);
   if (pathname === '/api/v2/schedule') {
-    if (!hasOnly(searchParams, 'station')) return invalidQuery();
+    if (!hasOnly(searchParams, 'station')) return invalidQuery(request);
     const id = searchParams.get('station');
     const station = id ? bucharestStations.find(item => item.id === id) : undefined;
-    if (id && !station) return json(404, {error:'Station not found.'});
-    return json(200, {source:'tpbi-schedule', data:metroSchedule(new Date(), station)});
+    if (id && !station) return json(request, 404, {error:'Station not found.'});
+    return json(request, 200, {source:'tpbi-schedule', data:metroSchedule(new Date(), station)});
   }
   if (pathname === '/api/v2/map') {
-    if (searchParams.size) return invalidQuery();
-    return json(200, { source: 'openstreetmap', data: {
+    if (searchParams.size) return invalidQuery(request);
+    return json(request, 200, { source: 'openstreetmap', data: {
       routes: bucharest.routes, roads: bucharest.roads, stations: bucharestStations,
       attribution: bucharest.source, license: bucharest.license, snapshot: bucharest.osmFetchedAt,
     } });
   }
   if (pathname === '/api/v2/stations') {
     const query = searchParams.get('q') ?? '';
-    if (!hasOnly(searchParams, 'q') || query.length > 100) return invalidQuery();
+    if (!hasOnly(searchParams, 'q') || query.length > 100) return invalidQuery(request);
     const keyword = query.trim().toLocaleLowerCase('ro');
-    return json(200, { source: 'openstreetmap', data: bucharestStations.filter(({name}) => name.toLocaleLowerCase('ro').includes(keyword)) });
+    return json(request, 200, { source: 'openstreetmap', data: bucharestStations.filter(({name}) => name.toLocaleLowerCase('ro').includes(keyword)) });
   }
   const bucharestId = /^\/api\/v2\/stations\/([a-z0-9-]{1,60})$/.exec(pathname)?.[1];
   if (bucharestId) {
-    if (searchParams.size) return invalidQuery();
+    if (searchParams.size) return invalidQuery(request);
     const station = bucharestStations.find(({id}) => id === bucharestId);
-    if (station) return json(200, {source: 'openstreetmap', data: {...station, alerts: []}});
-    return json(404, {error: 'Station not found.'});
+    if (station) return json(request, 200, {source: 'openstreetmap', data: {...station, alerts: []}});
+    return json(request, 404, {error: 'Station not found.'});
   }
   if (pathname === '/api/v1/stations') {
     const query = searchParams.get('q') ?? '';
-    if (!hasOnly(searchParams, 'q') || query.length > 100) return invalidQuery();
-    return ok(findStations(query));
+    if (!hasOnly(searchParams, 'q') || query.length > 100) return invalidQuery(request);
+    return ok(request, findStations(query));
   }
 
   if (pathname === '/api/v1/alerts') {
     const line = searchParams.get('line') ?? '';
-    if (!hasOnly(searchParams, 'line') || (line && !lines.has(line))) return invalidQuery();
-    return ok(alertsForLines(line ? [line] : []));
+    if (!hasOnly(searchParams, 'line') || (line && !lines.has(line))) return invalidQuery(request);
+    return ok(request, alertsForLines(line ? [line] : []));
   }
 
   const id = /^\/api\/v1\/stations\/([a-z0-9-]{1,60})$/.exec(pathname)?.[1];
   if (id) {
-    if (searchParams.size) return invalidQuery();
+    if (searchParams.size) return invalidQuery(request);
     const station = stations.find((entry) => entry.id === id);
-    if (station) return ok({ ...station, alerts: alertsForLines(station.lines) });
+    if (station) return ok(request, { ...station, alerts: alertsForLines(station.lines) });
   }
 
-  return json(404, { error: 'Route or station not found.' });
+  return json(request, 404, { error: 'Route or station not found.' });
 }
 
 export const config = {

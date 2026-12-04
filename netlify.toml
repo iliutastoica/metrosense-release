@@ -2,13 +2,14 @@
   publish = "demo"
 
 [functions]
-  directory = "netlify/functions"
+  # This is the UI site. The API functions deploy only with netlify-bff.toml.
+  directory = "netlify/ui-functions"
 
 [[headers]]
   for = "/*"
   [headers.values]
     # Keep this hash in sync with app.js and its integrity attribute in demo/index.html.
-    Content-Security-Policy = "default-src 'self'; script-src 'sha384-KgKdt9G+WU6JQ6WtsDCzz7PcaA232kgksNYL7NnRuxtPCiAGurm3FEajn5NW28RB'; style-src 'self'; connect-src 'self'; img-src 'self' https://tile.openstreetmap.org; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'self'; script-src 'sha384-CnLUyXWQLBGszXV+2FYzgUoQTl3L4CsvntO/BpzsjGO3089jcLO2V+fbBuwQcY+n'; style-src 'self'; connect-src 'self' https://metrosense-bff-iliuta.netlify.app; img-src 'self' https://tile.openstreetmap.org; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"

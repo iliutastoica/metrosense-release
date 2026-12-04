@@ -25,7 +25,10 @@ createServer(async (req, res) => {
     return;
   }
   try {
-    const payload = await readFile(new URL(`../demo/${asset[0]}`, import.meta.url));
+    let payload = await readFile(new URL(`../demo/${asset[0]}`, import.meta.url));
+    if (asset[0] === 'index.html') {
+      payload = Buffer.from(payload.toString().replaceAll('https://metrosense-bff-iliuta.netlify.app', origin));
+    }
     res.writeHead(200, { 'Content-Type': `${asset[1]}; charset=utf-8` });
     res.end(payload);
   } catch {
