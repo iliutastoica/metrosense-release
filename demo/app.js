@@ -104,61 +104,112 @@ function stationButton(station, fromMap = false) {
   return button;
 }
 
-// Keep controls usable without dragging, and preserve the original aspect ratio.
+// The SVG overlay and raster tiles share Web Mercator coordinates.
 const mapView = { x: 0, y: 0, width: 800, height: 520 };
+const mercatorY = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2;
+const north = mercatorY(44.515), south = mercatorY(44.335);
+const centerX = (26.1 + 180) / 360, halfWidth = (south - north) * 800 / 520 / 2;
+const bounds = { west: centerX - halfWidth, east: centerX + halfWidth, north, south };
+const project = ([lon, lat]) => [((lon + 180) / 360 - bounds.west) / (bounds.east - bounds.west) * 800, (mercatorY(lat) - bounds.north) / (bounds.south - bounds.north) * 520];
+const tileGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+tileGroup.setAttribute('class', 'map-tiles');
+network.append(tileGroup);
+function renderTiles() {
+  const rect = network.getBoundingClientRect();
+  const worldWidth = (bounds.east - bounds.west) * mapView.width / 800;
+  const zoom = Math.max(11, Math.min(17, Math.round(Math.log2(rect.width / (256 * worldWidth)))));
+  const scale = 2 ** zoom;
+  const left = bounds.west + mapView.x / 800 * (bounds.east - bounds.west);
+  const right = left + worldWidth;
+  const top = bounds.north + mapView.y / 520 * (bounds.south - bounds.north);
+  const bottom = top + mapView.height / 520 * (bounds.south - bounds.north);
+  const wanted = new Set();
+  for (let x = Math.floor(left * scale); x <= Math.floor(right * scale); x++) {
+    for (let y = Math.floor(top * scale); y <= Math.floor(bottom * scale); y++) {
+      const key = `${zoom}/${x}/${y}`; wanted.add(key);
+      if (tileGroup.querySelector(`[data-tile="${key}"]`)) continue;
+      const image = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+      image.dataset.tile = key;
+      image.setAttribute('preserveAspectRatio', 'none');
+      image.setAttribute('href', `https://tile.openstreetmap.org/${key}.png`);
+      image.setAttribute('x', String((x / scale - bounds.west) / (bounds.east - bounds.west) * 800));
+      image.setAttribute('y', String((y / scale - bounds.north) / (bounds.south - bounds.north) * 520));
+      image.setAttribute('width', String(800 / (scale * (bounds.east - bounds.west)) + .2));
+      image.setAttribute('height', String(520 / (scale * (bounds.south - bounds.north)) + .2));
+      image.addEventListener('error', () => { get('tile-status').textContent = 'Street map tiles could not load. Metro routes and the station selector remain available.'; });
+      tileGroup.append(image);
+    }
+  }
+  for (const tile of tileGroup.children) if (!wanted.has(tile.dataset.tile)) tile.remove();
+}
 function applyMapView() {
   network.setAttribute('viewBox', `${mapView.x} ${mapView.y} ${mapView.width} ${mapView.height}`);
+  renderTiles();
+}
+function scaleMap(factor) {
+  const width = Math.min(800, Math.max(25, mapView.width * factor));
+  const height = width * 520 / 800;
+  mapView.x += (mapView.width - width) / 2;
+  mapView.y += (mapView.height - height) / 2;
+  mapView.width = width; mapView.height = height;
+}
+function clampMap() {
+  mapView.x = Math.min(800 - mapView.width, Math.max(0, mapView.x));
+  mapView.y = Math.min(520 - mapView.height, Math.max(0, mapView.y));
 }
 function changeMapView(action) {
   if (action === 'reset') Object.assign(mapView, { x: 0, y: 0, width: 800, height: 520 });
-  else if (action === 'zoom-in' || action === 'zoom-out') {
-    const scale = action === 'zoom-in' ? .8 : 1.25;
-    const width = Math.min(800, Math.max(200, mapView.width * scale));
-    const height = width * 520 / 800;
-    mapView.x += (mapView.width - width) / 2;
-    mapView.y += (mapView.height - height) / 2;
-    mapView.width = width;
-    mapView.height = height;
-  } else {
+  else if (action === 'zoom-in' || action === 'zoom-out') scaleMap(action === 'zoom-in' ? .8 : 1.25);
+  else {
     const dx = mapView.width * .15, dy = mapView.height * .15;
     if (action === 'left') mapView.x -= dx;
     if (action === 'right') mapView.x += dx;
     if (action === 'up') mapView.y -= dy;
     if (action === 'down') mapView.y += dy;
   }
-  mapView.x = Math.min(800 - mapView.width, Math.max(0, mapView.x));
-  mapView.y = Math.min(520 - mapView.height, Math.max(0, mapView.y));
-  applyMapView();
+  clampMap(); applyMapView();
 }
-document.querySelectorAll('[data-map-action]').forEach(button => {
-  button.addEventListener('click', () => changeMapView(button.dataset.mapAction));
-});
-let drag;
+document.querySelectorAll('[data-map-action]').forEach(button => button.addEventListener('click', () => changeMapView(button.dataset.mapAction)));
+const pointers = new Map();
+let gesture;
+function startGesture() {
+  const points = [...pointers.values()];
+  gesture = points.length === 2 ? { distance: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y), width: mapView.width } : points.length === 1 ? { ...points[0], startX: mapView.x, startY: mapView.y } : undefined;
+}
 network.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || event.target.closest('.map-marker')) return;
-  drag = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: mapView.x, startY: mapView.y };
-  network.setPointerCapture(event.pointerId);
+  if (event.button !== 0 || (event.pointerType !== 'touch' && event.target.closest('.map-marker'))) return;
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  network.setPointerCapture(event.pointerId); startGesture();
 });
 network.addEventListener('pointermove', event => {
-  if (!drag || drag.id !== event.pointerId) return;
-  const rect = network.getBoundingClientRect();
-  mapView.x = Math.min(800 - mapView.width, Math.max(0, drag.startX - (event.clientX - drag.x) * mapView.width / rect.width));
-  mapView.y = Math.min(520 - mapView.height, Math.max(0, drag.startY - (event.clientY - drag.y) * mapView.height / rect.height));
-  applyMapView();
+  if (!pointers.has(event.pointerId) || !gesture) return;
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  const points = [...pointers.values()];
+  if (points.length === 2 && gesture.distance) {
+    const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+    if (distance > 0) scaleMap(gesture.width * gesture.distance / distance / mapView.width);
+  } else if (points.length === 1 && 'startX' in gesture) {
+    const rect = network.getBoundingClientRect();
+    mapView.x = gesture.startX - (event.clientX - gesture.x) * mapView.width / rect.width;
+    mapView.y = gesture.startY - (event.clientY - gesture.y) * mapView.height / rect.height;
+  }
+  clampMap(); applyMapView();
 });
-for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) network.addEventListener(name, () => { drag = undefined; });
+for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) network.addEventListener(name, event => { pointers.delete(event.pointerId); startGesture(); });
+new ResizeObserver(renderTiles).observe(network);
 function renderMap({roads, routes, stations, snapshot}) {
   const namespace = 'http://www.w3.org/2000/svg';
-  const project = ([lon, lat]) => [((lon - 25.98) / .24 * 800).toFixed(1), ((44.515 - lat) / .18 * 520).toFixed(1)];
   const layers = document.createElementNS(namespace, 'g');
-  for (const [collection, className] of [[roads, 'map-road'], [routes, 'map-route']]) {
+  for (const [collection, className] of [[routes, 'map-route']]) {
     for (const feature of collection.features) {
       if (feature.geometry.type !== 'LineString') continue;
       const line = document.createElementNS(namespace, 'polyline');
       line.setAttribute('points', feature.geometry.coordinates.map(project).map(pair => pair.join(',')).join(' '));
       line.setAttribute('class', className);
       if (feature.properties.line) line.dataset.line = feature.properties.line;
-      layers.append(line);
+      const casing = line.cloneNode();
+      casing.setAttribute('class', 'map-route-casing');
+      layers.append(casing, line);
     }
   }
   for (const station of stations) {
@@ -175,7 +226,8 @@ function renderMap({roads, routes, stations, snapshot}) {
     marker.addEventListener('click', () => showStation(station, true));
     layers.append(marker);
   }
-  network.querySelector('g')?.remove();
+  network.querySelector('.map-overlay')?.remove();
+  layers.setAttribute('class', 'map-overlay');
   network.append(layers);
   mapStation.replaceChildren(new Option('Select a station', ''), ...stations.map(station => new Option(station.name, station.id)));
   mapStation.onchange = () => {

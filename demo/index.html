@@ -6,10 +6,10 @@
   <meta name="robots" content="noindex, noarchive">
   <meta name="description" content="Explore Bucharest metro stations and view sample service alerts.">
   <link rel="canonical" href="https://iliutastoica.github.io/metrosense-demo/">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https://tile.openstreetmap.org; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>MetroSense demo · Station lookup and alerts</title>
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js" integrity="sha384-D+7Cgdb5R4EOJcGGJmoUNalviK6gywZ8nabanNz9WjsJlpapVmygmB+6i/Y4Zmw5"></script>
+  <script type="module" src="./app.js" integrity="sha384-K2EnqebovL5i/yZypUrQqmC7dj63sBQ8z2ZIPVhe/yBeLep5EWDkHT9UM7PDYsoi"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to station lookup</a>
@@ -29,7 +29,7 @@
     </header>
     <section class="network" aria-labelledby="network-title">
         <h2 id="network-title">Bucharest metro map</h2>
-        <p>Explore routes, stations and selected streets from OpenStreetMap. Drag to pan, or use the controls to move and zoom. Choose a station below for its details.</p>
+        <p>Explore Bucharest streets and metro routes. Drag to pan, pinch to zoom, or use the controls. Choose a station below for its details.</p>
         <p id="network-status" class="count" role="status">Loading map…</p>
         <div class="map-controls" role="group" aria-label="Map navigation">
           <button type="button" data-map-action="zoom-in" aria-label="Zoom in">+</button>
@@ -40,7 +40,8 @@
           <button type="button" data-map-action="right" aria-label="Pan right">→</button>
           <button type="button" data-map-action="reset">Reset view</button>
         </div>
-        <svg id="network-map" class="network-map" viewBox="0 0 800 520" role="img" aria-labelledby="map-title map-description"><title id="map-title">Bucharest metro and streets</title><desc id="map-description">Metro routes and stations are shown over selected street lines. Choose a station below for its details.</desc></svg>
+        <p id="tile-status" class="count" role="status"></p>
+        <svg id="network-map" class="network-map" viewBox="0 0 800 520" role="img" aria-labelledby="map-title map-description"><title id="map-title">Bucharest metro and streets</title><desc id="map-description">Metro routes and stations are shown over an OpenStreetMap street map. Choose a station below for its details.</desc></svg>
         <label for="map-station">Choose a station on the map</label>
         <select id="map-station"><option value="">Select a station</option></select>
         <p class="map-credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></p>
