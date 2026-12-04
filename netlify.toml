@@ -8,8 +8,8 @@
   for = "/*"
   [headers.values]
     # Keep this hash in sync with app.js and its integrity attribute in demo/index.html.
-    Content-Security-Policy = "default-src 'self'; script-src 'sha384-D+7Cgdb5R4EOJcGGJmoUNalviK6gywZ8nabanNz9WjsJlpapVmygmB+6i/Y4Zmw5'; style-src 'self'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'self'; script-src 'sha384-K2EnqebovL5i/yZypUrQqmC7dj63sBQ8z2ZIPVhe/yBeLep5EWDkHT9UM7PDYsoi'; style-src 'self'; connect-src 'self'; img-src 'self' https://tile.openstreetmap.org; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
-    Referrer-Policy = "no-referrer"
+    Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
