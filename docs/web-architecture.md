@@ -39,3 +39,5 @@ Keep synthetic demo traffic separate from any provider-backed routes. Before con
 [Netlify repository deployment](https://docs.netlify.com/start/quickstarts/deploy-from-repository/) · [Netlify environment variables](https://docs.netlify.com/build/environment-variables/overview/) · [Netlify rate limits](https://docs.netlify.com/manage/security/secure-access-to-sites/rate-limiting/) · [OAuth for native apps](https://www.rfc-editor.org/rfc/rfc8252.html)
 
 The timetable snapshot is derived from the TPBI regional GTFS archive; run `python3 scripts/extract-metro-schedule.py /path/to/BUCHAREST-REGION.zip src/metro-schedule-data.js YYYY-MM-DD` to refresh it after reviewing the archive date. Intermediate stops without times use distance-based interpolation. Train positions interpolate between scheduled stations and are not live. Departures and positions are unavailable after the published calendar expires. Data source: TPBI (Transport Public București-Ilfov), https://gtfs.tpbi.ro/regional/.
+
+Conservative duration and monotonicity checks exclude implausible GTFS timing sequences before rendering estimates; the limits are quality filters, not official travel times.
