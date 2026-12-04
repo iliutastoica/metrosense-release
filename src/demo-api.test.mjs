@@ -12,6 +12,14 @@ describe('MetroSense shared synthetic API', () => {
     const stations = transit(new Request('https://metrosense.example/api/v2/stations?q=Obor'));
     expect(await stations.json()).toMatchObject({source: 'openstreetmap', data: [{name: 'Obor'}]});
   });
+  it('serves the buffered timetable without accepting arbitrary station or query inputs', async () => {
+    const response = transit(new Request('https://metrosense.example/api/v2/schedule?station=obor'));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({source:'tpbi-schedule', data:{source:'TPBI (Transport Public București-Ilfov)', snapshot:'2026-11-04'}});
+    expect(transit(new Request('https://metrosense.example/api/v2/schedule?station=missing')).status).toBe(404);
+    expect(transit(new Request('https://metrosense.example/api/v2/schedule?station=obor&station=obor')).status).toBe(400);
+    expect(transit(new Request('https://metrosense.example/api/v2/schedule?other=x')).status).toBe(400);
+  });
   it('returns a search result to a native HTTP client without an Origin or credentials', async () => {
     const response = api('stations?q=CiViC%20Sq', 'GET', { Accept: 'application/json' });
     expect(response.status).toBe(200);

@@ -1,5 +1,6 @@
 import { alertsForLines, findStations, stations } from '../../src/demo-fixtures.js';
 import bucharest from '../../src/bucharest-data.js';
+import { metroSchedule } from '../../src/metro-schedule.js';
 const bucharestStations = bucharest.stations.map((station) => ({
   ...station,
   id: station.name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
@@ -37,6 +38,13 @@ export default function transit(request) {
   }
 
   const { pathname, searchParams } = new URL(request.url);
+  if (pathname === '/api/v2/schedule') {
+    if (!hasOnly(searchParams, 'station')) return invalidQuery();
+    const id = searchParams.get('station');
+    const station = id ? bucharestStations.find(item => item.id === id) : undefined;
+    if (id && !station) return json(404, {error:'Station not found.'});
+    return json(200, {source:'tpbi-schedule', data:metroSchedule(new Date(), station)});
+  }
   if (pathname === '/api/v2/map') {
     if (searchParams.size) return invalidQuery();
     return json(200, { source: 'openstreetmap', data: {
