@@ -104,6 +104,49 @@ function stationButton(station, fromMap = false) {
   return button;
 }
 
+// Keep controls usable without dragging, and preserve the original aspect ratio.
+const mapView = { x: 0, y: 0, width: 800, height: 520 };
+function applyMapView() {
+  network.setAttribute('viewBox', `${mapView.x} ${mapView.y} ${mapView.width} ${mapView.height}`);
+}
+function changeMapView(action) {
+  if (action === 'reset') Object.assign(mapView, { x: 0, y: 0, width: 800, height: 520 });
+  else if (action === 'zoom-in' || action === 'zoom-out') {
+    const scale = action === 'zoom-in' ? .8 : 1.25;
+    const width = Math.min(800, Math.max(200, mapView.width * scale));
+    const height = width * 520 / 800;
+    mapView.x += (mapView.width - width) / 2;
+    mapView.y += (mapView.height - height) / 2;
+    mapView.width = width;
+    mapView.height = height;
+  } else {
+    const dx = mapView.width * .15, dy = mapView.height * .15;
+    if (action === 'left') mapView.x -= dx;
+    if (action === 'right') mapView.x += dx;
+    if (action === 'up') mapView.y -= dy;
+    if (action === 'down') mapView.y += dy;
+  }
+  mapView.x = Math.min(800 - mapView.width, Math.max(0, mapView.x));
+  mapView.y = Math.min(520 - mapView.height, Math.max(0, mapView.y));
+  applyMapView();
+}
+document.querySelectorAll('[data-map-action]').forEach(button => {
+  button.addEventListener('click', () => changeMapView(button.dataset.mapAction));
+});
+let drag;
+network.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || event.target.closest('.map-marker')) return;
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: mapView.x, startY: mapView.y };
+  network.setPointerCapture(event.pointerId);
+});
+network.addEventListener('pointermove', event => {
+  if (!drag || drag.id !== event.pointerId) return;
+  const rect = network.getBoundingClientRect();
+  mapView.x = Math.min(800 - mapView.width, Math.max(0, drag.startX - (event.clientX - drag.x) * mapView.width / rect.width));
+  mapView.y = Math.min(520 - mapView.height, Math.max(0, drag.startY - (event.clientY - drag.y) * mapView.height / rect.height));
+  applyMapView();
+});
+for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) network.addEventListener(name, () => { drag = undefined; });
 function renderMap({roads, routes, stations, snapshot}) {
   const namespace = 'http://www.w3.org/2000/svg';
   const project = ([lon, lat]) => [((lon - 25.98) / .24 * 800).toFixed(1), ((44.515 - lat) / .18 * 520).toFixed(1)];
