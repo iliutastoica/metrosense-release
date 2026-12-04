@@ -63,13 +63,13 @@ h3 { font-size: 1rem; line-height: 1.3; }
 .map-controls button:hover { background:var(--raised); }
 .network-map { touch-action:none; cursor:grab; display:block; width:100%; max-height:38rem; margin-block:var(--space-2); background:var(--canvas); border:var(--line) solid var(--border); border-radius:.5rem; }
 .map-road { fill:none; stroke:var(--border); stroke-width:.7; opacity:.5; }
-.map-route-casing { fill:none; stroke:var(--canvas); stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
-.map-route { fill:none; stroke:var(--m1); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+.map-route-casing { vector-effect:non-scaling-stroke; fill:none; stroke:var(--canvas); stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
+.map-route { vector-effect:non-scaling-stroke; fill:none; stroke:var(--m1); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
 .map-route[data-line="M2"] { stroke:var(--m2); }
 .map-route[data-line="M3"] { stroke:var(--m3); }
 .map-route[data-line="M4"] { stroke:var(--focus); }
 .map-route[data-line="M5"] { stroke:var(--accent); }
-.map-marker { fill:var(--surface); stroke:var(--ink); stroke-width:1.5; cursor:pointer; }
+.map-marker { vector-effect:non-scaling-stroke; fill:var(--surface); stroke:var(--ink); stroke-width:1.5; cursor:pointer; }
 .map-marker.selected { fill:var(--accent); stroke:var(--focus); stroke-width:3; }
 .network label { display:block; margin-block:var(--space-1); }
 .network select { width:100%; min-height:var(--target); padding:.5rem; color:var(--ink); background:var(--canvas); border:var(--line) solid var(--border); border-radius:.5rem; }

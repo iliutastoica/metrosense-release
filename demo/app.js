@@ -144,6 +144,7 @@ function renderTiles() {
 }
 function applyMapView() {
   network.setAttribute('viewBox', `${mapView.x} ${mapView.y} ${mapView.width} ${mapView.height}`);
+  for (const marker of network.querySelectorAll('.map-marker')) marker.setAttribute('r', String(4 * mapView.width / 800));
   renderTiles();
 }
 function scaleMap(factor) {
