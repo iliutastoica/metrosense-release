@@ -41,11 +41,19 @@ async function load(kind, path, render, showError) {
   controllers.set(kind, controller);
 
   try {
-    const response = await fetch(apiUrl(path), {
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
-      headers: { Accept: 'application/json' },
-    });
-    if (!response.ok) throw new Error('Sample data unavailable');
+    let response;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        response = await fetch(apiUrl(path), {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+          headers: { Accept: 'application/json' },
+        });
+        if (response.ok || response.status < 500 || attempt === 1) break;
+      } catch (error) {
+        if (controller.signal.aborted || attempt === 1) throw error;
+      }
+    }
+    if (!response?.ok) throw new Error('Sample data unavailable');
     const body = await response.json();
     const expectedSource = kind === 'alerts' ? 'synthetic' : kind === 'schedule' ? 'tpbi-schedule' : 'openstreetmap';
     if (body.source !== expectedSource) throw new Error('Unexpected data source');
@@ -68,9 +76,6 @@ async function load(kind, path, render, showError) {
 function updateSelection() {
   for (const button of document.querySelectorAll('button[data-station]')) {
     button.setAttribute('aria-pressed', String(button.dataset.station === selectedStation?.id));
-  }
-  for (const marker of network.querySelectorAll('[data-station]')) {
-    marker.classList.toggle('selected', marker.dataset.station === selectedStation?.id);
   }
   mapStation.value = selectedStation?.id ?? '';
 }
@@ -107,144 +112,103 @@ function stationButton(station, fromMap = false) {
   return button;
 }
 
-// The SVG overlay and raster tiles share Web Mercator coordinates.
-const mapView = { x: 0, y: 0, width: 800, height: 520 };
-const mercatorY = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2;
-const north = mercatorY(44.515), south = mercatorY(44.335);
-const centerX = (26.1 + 180) / 360, halfWidth = (south - north) * 800 / 520 / 2;
-const bounds = { west: centerX - halfWidth, east: centerX + halfWidth, north, south };
-const project = ([lon, lat]) => [((lon + 180) / 360 - bounds.west) / (bounds.east - bounds.west) * 800, (mercatorY(lat) - bounds.north) / (bounds.south - bounds.north) * 520];
-const tileGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-tileGroup.setAttribute('class', 'map-tiles');
-network.append(tileGroup);
-function renderTiles() {
-  const rect = network.getBoundingClientRect();
-  const worldWidth = (bounds.east - bounds.west) * mapView.width / 800;
-  const zoom = Math.max(11, Math.min(17, Math.round(Math.log2(rect.width / (256 * worldWidth)))));
-  const scale = 2 ** zoom;
-  const left = bounds.west + mapView.x / 800 * (bounds.east - bounds.west);
-  const right = left + worldWidth;
-  const top = bounds.north + mapView.y / 520 * (bounds.south - bounds.north);
-  const bottom = top + mapView.height / 520 * (bounds.south - bounds.north);
-  const wanted = new Set();
-  for (let x = Math.floor(left * scale); x <= Math.floor(right * scale); x++) {
-    for (let y = Math.floor(top * scale); y <= Math.floor(bottom * scale); y++) {
-      const key = `${zoom}/${x}/${y}`; wanted.add(key);
-      if (tileGroup.querySelector(`[data-tile="${key}"]`)) continue;
-      const image = document.createElementNS('http://www.w3.org/2000/svg', 'image');
-      image.dataset.tile = key;
-      image.setAttribute('preserveAspectRatio', 'none');
-      image.setAttribute('href', `https://tile.openstreetmap.org/${key}.png`);
-      image.setAttribute('x', String((x / scale - bounds.west) / (bounds.east - bounds.west) * 800));
-      image.setAttribute('y', String((y / scale - bounds.north) / (bounds.south - bounds.north) * 520));
-      image.setAttribute('width', String(800 / (scale * (bounds.east - bounds.west)) + .2));
-      image.setAttribute('height', String(520 / (scale * (bounds.south - bounds.north)) + .2));
-      image.addEventListener('error', () => { get('tile-status').textContent = 'Street map tiles could not load. Metro routes and the station selector remain available.'; });
-      tileGroup.append(image);
-    }
+let map;
+let mapData;
+// Opening years are sourced from UrbanRail's Bucharest history. Lines between
+// present-day stations are schematic; individual stations added later are dated separately.
+const historySections = [
+  [1979,'M1',['Petrache Poenaru','Grozăvești','Eroilor','Izvor','Piața Unirii 1','Timpuri Noi']],
+  [1981,'M1',['Timpuri Noi','Mihai Bravu','Dristor 1','Nicolae Grigorescu 1','Titan','Costin Georgian','Republica']],
+  [1983,'M3',['Eroilor','Politehnica','Lujerului','Păcii','Preciziei']],
+  [1984,'M1',['Petrache Poenaru','Crângași']],
+  [1986,'M2',['Piața Unirii 2','Eroii Revoluției','Piața Sudului','Apărătorii Patriei','Dimitrie Leonida','Berceni']],
+  [1987,'M2',['Piața Unirii 2','Universitate','Piața Victoriei 2','Aviatorilor','Aurel Vlaicu','Pipera']],
+  [1987,'M1',['Crângași','Gara de Nord 1']],
+  [1989,'M1',['Gara de Nord 1','Piața Victoriei 1','Ștefan cel Mare','Obor','Piața Iancului','Piața Muncii','Dristor 2']],
+  [1991,'M1',['Republica','Pantelimon']],
+  [2000,'M4',['Gara de Nord 2','Basarab 2','Grivița','1 Mai']],
+  [2008,'M3',['Nicolae Grigorescu 1','1 Decembrie 1918','Nicolae Teclu','Anghel Saligny']],
+  [2011,'M4',['1 Mai','Jiului','Parc Bazilescu']],
+  [2017,'M4',['Parc Bazilescu','Laminorului','Străulești']],
+  [2020,'M5',['Eroilor 2','Academia Militară','Orizont','Favorit','Tudor Vladimirescu','Parc Drumul Taberei','Romancierilor','Constantin Brâncuși','Râul Doamnei']],
+  [2020,'M5',['Romancierilor','Valea Ialomiței']],
+  [2023,'M2',['Berceni','Tudor Arghezi']],
+];
+const infillStations = [[1986,'Tineretului'],[1988,'Piața Romană'],[1988,'Constantin Brâncoveanu'],[1992,'Basarab 1'],[1994,'Gorjului']];
+const historyYear = get('history-year');
+function historyData(year) {
+  const byName = new Map(mapData.stations.map(station => [station.name, station]));
+  const names = new Set();
+  const features = [];
+  for (const [opened, line, stops] of historySections) {
+    if (opened > year) continue;
+    const coordinates = stops.map(name => { names.add(name); return byName.get(name)?.coordinates; }).filter(Boolean);
+    if (coordinates.length > 1) features.push({type:'Feature', properties:{line}, geometry:{type:'LineString', coordinates}});
   }
-  for (const tile of tileGroup.children) if (!wanted.has(tile.dataset.tile)) tile.remove();
+  for (const [opened, name] of infillStations) if (opened <= year) names.add(name);
+  return {routes:{type:'FeatureCollection', features}, stations:{type:'FeatureCollection', features:[...names].map(name => byName.get(name)).filter(Boolean).map(station => ({type:'Feature', geometry:{type:'Point', coordinates:station.coordinates}, properties:{id:station.id, name:station.name}}))}};
 }
-function applyMapView() {
-  network.setAttribute('viewBox', `${mapView.x} ${mapView.y} ${mapView.width} ${mapView.height}`);
-  for (const marker of network.querySelectorAll('.map-marker')) marker.setAttribute('r', String(4 * mapView.width / 800));
-  for (const train of network.querySelectorAll('.map-train')) {
-    const size = 6 * mapView.width / 800;
-    train.setAttribute('x', String(Number(train.dataset.x) - size / 2)); train.setAttribute('y', String(Number(train.dataset.y) - size / 2));
-    train.setAttribute('width', String(size)); train.setAttribute('height', String(size));
-  }
-  renderTiles();
+function updateHistory() {
+  const year = Number(historyYear.value);
+  get('history-label').textContent = year === 2026 ? '2026 · Current network' : `${year} · Historical network, schematic`;
+  if (!map?.getSource('metro-routes') || !mapData) return;
+  const data = year === 2026 ? {routes:mapData.routes, stations:{type:'FeatureCollection', features:mapData.stations.map(station => ({type:'Feature', geometry:{type:'Point', coordinates:station.coordinates}, properties:{id:station.id,name:station.name}}))}} : historyData(year);
+  map.getSource('metro-routes').setData(data.routes);
+  map.getSource('metro-stations').setData(data.stations);
 }
-function scaleMap(factor) {
-  const width = Math.min(800, Math.max(25, mapView.width * factor));
-  const height = width * 520 / 800;
-  mapView.x += (mapView.width - width) / 2;
-  mapView.y += (mapView.height - height) / 2;
-  mapView.width = width; mapView.height = height;
+historyYear.addEventListener('input', updateHistory);
+const lineColors = ['match', ['get', 'line'], 'M1', '#ffcc00', 'M2', '#1d69b3', 'M3', '#e31b2c', 'M4', '#508f80', 'M5', '#f59b00', '#ffffff'];
+
+function installLayers() {
+  if (!mapData) return;
+  if (!map.getSource('metro-routes')) map.addSource('metro-routes', {type: 'geojson', data: mapData.routes});
+  if (!map.getLayer('metro-routes')) map.addLayer({id:'metro-routes', type:'line', source:'metro-routes', paint:{'line-color':lineColors, 'line-width':4}});
+  const stations = {type:'FeatureCollection', features:mapData.stations.map(station => ({type:'Feature', geometry:{type:'Point', coordinates:station.coordinates}, properties:{id:station.id, name:station.name}}))};
+  if (!map.getSource('metro-stations')) map.addSource('metro-stations', {type:'geojson', data:stations});
+  if (!map.getLayer('metro-stations')) map.addLayer({id:'metro-stations', type:'circle', source:'metro-stations', paint:{'circle-radius':4, 'circle-color':'#ffffff', 'circle-stroke-color':'#10213b', 'circle-stroke-width':2}});
+  updateHistory();
+  if (map.getSource('openmaptiles') && !map.getLayer('metro-buildings')) map.addLayer({id:'metro-buildings', type:'fill-extrusion', source:'openmaptiles', 'source-layer':'building', minzoom:14, layout:{visibility:'none'}, paint:{'fill-extrusion-color':'#71829a', 'fill-extrusion-height':['coalesce',['get','render_height'],0], 'fill-extrusion-base':['coalesce',['get','render_min_height'],0], 'fill-extrusion-opacity':0.75}}, 'metro-routes');
 }
-function clampMap() {
-  mapView.x = Math.min(800 - mapView.width, Math.max(0, mapView.x));
-  mapView.y = Math.min(520 - mapView.height, Math.max(0, mapView.y));
-}
-function changeMapView(action) {
-  if (action === 'reset') Object.assign(mapView, { x: 0, y: 0, width: 800, height: 520 });
-  else if (action === 'zoom-in' || action === 'zoom-out') scaleMap(action === 'zoom-in' ? .8 : 1.25);
-  else {
-    const dx = mapView.width * .15, dy = mapView.height * .15;
-    if (action === 'left') mapView.x -= dx;
-    if (action === 'right') mapView.x += dx;
-    if (action === 'up') mapView.y -= dy;
-    if (action === 'down') mapView.y += dy;
-  }
-  clampMap(); applyMapView();
-}
-document.querySelectorAll('[data-map-action]').forEach(button => button.addEventListener('click', () => changeMapView(button.dataset.mapAction)));
-const pointers = new Map();
-let gesture;
-function startGesture() {
-  const points = [...pointers.values()];
-  gesture = points.length === 2 ? { distance: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y), width: mapView.width } : points.length === 1 ? { ...points[0], startX: mapView.x, startY: mapView.y } : undefined;
-}
-network.addEventListener('pointerdown', event => {
-  if (event.button !== 0 || (event.pointerType !== 'touch' && event.target.closest('.map-marker'))) return;
-  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  network.setPointerCapture(event.pointerId); startGesture();
-});
-network.addEventListener('pointermove', event => {
-  if (!pointers.has(event.pointerId) || !gesture) return;
-  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  const points = [...pointers.values()];
-  if (points.length === 2 && gesture.distance) {
-    const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
-    if (distance > 0) scaleMap(gesture.width * gesture.distance / distance / mapView.width);
-  } else if (points.length === 1 && 'startX' in gesture) {
-    const rect = network.getBoundingClientRect();
-    mapView.x = gesture.startX - (event.clientX - gesture.x) * mapView.width / rect.width;
-    mapView.y = gesture.startY - (event.clientY - gesture.y) * mapView.height / rect.height;
-  }
-  clampMap(); applyMapView();
-});
-for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) network.addEventListener(name, event => { pointers.delete(event.pointerId); startGesture(); });
-new ResizeObserver(renderTiles).observe(network);
-function renderMap({roads, routes, stations, snapshot}) {
-  const namespace = 'http://www.w3.org/2000/svg';
-  const layers = document.createElementNS(namespace, 'g');
-  for (const [collection, className] of [[routes, 'map-route']]) {
-    for (const feature of collection.features) {
-      if (feature.geometry.type !== 'LineString') continue;
-      const line = document.createElementNS(namespace, 'polyline');
-      line.setAttribute('points', feature.geometry.coordinates.map(project).map(pair => pair.join(',')).join(' '));
-      line.setAttribute('class', className);
-      if (feature.properties.line) line.dataset.line = feature.properties.line;
-      const casing = line.cloneNode();
-      casing.setAttribute('class', 'map-route-casing');
-      layers.append(casing, line);
-    }
-  }
-  for (const station of stations) {
-    const marker = document.createElementNS(namespace, 'circle');
-    const [x, y] = project(station.coordinates);
-    marker.setAttribute('cx', x);
-    marker.setAttribute('cy', y);
-    marker.setAttribute('r', '4');
-    marker.setAttribute('class', 'map-marker');
-    marker.dataset.station = station.id;
-    const title = document.createElementNS(namespace, 'title');
-    title.textContent = station.name;
-    marker.append(title);
-    marker.addEventListener('click', () => showStation(station, true));
-    layers.append(marker);
-  }
-  network.querySelector('.map-overlay')?.remove();
-  layers.setAttribute('class', 'map-overlay');
-  network.append(layers);
-  mapStation.replaceChildren(new Option('Select a station', ''), ...stations.map(station => new Option(station.name, station.id)));
+
+function renderMap(data) {
+  mapData = data;
+  mapStation.replaceChildren(new Option('Select a station', ''), ...data.stations.map(station => new Option(station.name, station.id)));
   mapStation.onchange = () => {
-    const station = stations.find(item => item.id === mapStation.value);
+    const station = data.stations.find(item => item.id === mapStation.value);
     if (station) showStation(station, true);
   };
-  get('network-status').textContent = `OpenStreetMap snapshot ${snapshot.slice(0, 10)}. Select a station below.`;
+  if (!map) {
+    try {
+      map = new maplibregl.Map({container:network, style:'https://tiles.openfreemap.org/styles/dark', center:[26.1,44.43], zoom:10.8, attributionControl:true});
+      map.on('load', installLayers);
+      map.on('error', () => {get('tile-status').textContent = 'Map tiles unavailable. Use station lookup below.';});
+      map.on('click', 'metro-stations', event => {
+        const station = mapData.stations.find(item => item.id === event.features?.[0]?.properties?.id);
+        if (station) showStation(station, true);
+      });
+    } catch {
+      get('tile-status').textContent = 'Map unavailable. Use station lookup below.';
+    }
+  } else if (map.isStyleLoaded()) installLayers();
+  get('network-status').textContent = `OpenStreetMap snapshot ${data.snapshot.slice(0, 10)}.`;
 }
+document.querySelectorAll('[data-map-action]').forEach(button => button.addEventListener('click', () => {
+  if (!map) return;
+  const action = button.dataset.mapAction;
+  if (action === 'zoom-in') map.zoomIn();
+  if (action === 'zoom-out') map.zoomOut();
+  if (action === 'reset') map.easeTo({center:[26.1,44.43], zoom:10.8, bearing:0, pitch:0});
+  const offsets = {left:[-100,0], right:[100,0], up:[0,-100], down:[0,100]};
+  if (offsets[action]) map.panBy(offsets[action]);
+}));
+get('buildings-toggle').addEventListener('click', event => {
+  if (!map?.getLayer('metro-buildings')) return;
+  const active = event.currentTarget.getAttribute('aria-pressed') !== 'true';
+  event.currentTarget.setAttribute('aria-pressed', String(active));
+  event.currentTarget.textContent = active ? 'Hide 3D buildings' : 'Show 3D buildings';
+  map.setLayoutProperty('metro-buildings', 'visibility', active ? 'visible' : 'none');
+  map.easeTo({pitch:active ? 50 : 0, zoom:active ? Math.max(map.getZoom(), 15) : map.getZoom()});
+});
 
 function renderStations(results) {
   get('station-count').textContent = itemCount(results.length, 'station');
@@ -269,22 +233,8 @@ function renderAlerts(results) {
 }
 
 function renderSchedule(data) {
-  const namespace = 'http://www.w3.org/2000/svg';
-  const group = document.createElementNS(namespace, 'g');
-  group.setAttribute('class', 'train-layer');
-  for (const train of data.trains) {
-    const marker = document.createElementNS(namespace, 'rect');
-    const [x,y] = project(train.coordinates), size = 6 * mapView.width / 800;
-    marker.dataset.x = x; marker.dataset.y = y;
-    marker.setAttribute('x', x - size / 2); marker.setAttribute('y', y - size / 2);
-    marker.setAttribute('width', size); marker.setAttribute('height', size);
-    marker.setAttribute('class', 'map-train');
-    const title = document.createElementNS(namespace, 'title');
-    title.textContent = `Estimated ${train.line} train towards ${train.destination}; not live`;
-    marker.append(title); group.append(marker);
-  }
-  network.querySelector('.train-layer')?.remove(); network.append(group);
-  get('train-status').textContent = data.valid ? `${data.trains.length} estimated scheduled trains · TPBI snapshot ${data.snapshot} · not live` : 'The timetable snapshot has expired; train estimates are unavailable.';
+  const refreshed = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date());
+  get('train-status').textContent = data.valid ? `${data.trains.length} timetable-estimated trains · refreshed ${refreshed} · TPBI snapshot ${data.snapshot} · not live` : 'The timetable snapshot has expired; train estimates are unavailable.';
   const list = get('departures');
   list.replaceChildren();
   if (!selectedStation) return;
@@ -297,6 +247,8 @@ function renderSchedule(data) {
 }
 function refreshSchedule() {
   const query = selectedStation ? `?${new URLSearchParams({station:selectedStation.id})}` : '';
+  get('train-status').textContent = 'Refreshing timetable estimates…';
+  if (selectedStation) get('departures').replaceChildren(element('li', 'Loading departures…'));
   return load('schedule', `/api/v2/schedule${query}`, renderSchedule, () => {get('train-status').textContent = 'Scheduled trains could not load.'; get('departures').replaceChildren(element('li','Departures unavailable.'));});
 }
 const refreshMap = () => load('map', '/api/v2/map', renderMap, () => {

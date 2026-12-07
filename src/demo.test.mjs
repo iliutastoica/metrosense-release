@@ -11,7 +11,7 @@ describe('MetroSense synthetic demo', () => {
     const integrity = `sha384-${createHash('sha384').update(script).digest('base64')}`;
 
     expect(html).toContain(`src="./app.js" integrity="${integrity}"`);
-    expect(config).toContain(`script-src '${integrity}';`);
+    expect(config).toContain(`script-src '${integrity}' `);
   });
 
   it('finds station names without case or surrounding space', () => {

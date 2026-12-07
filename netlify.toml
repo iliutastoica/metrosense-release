@@ -9,7 +9,7 @@
   for = "/*"
   [headers.values]
     # Keep this hash in sync with app.js and its integrity attribute in demo/index.html.
-    Content-Security-Policy = "default-src 'self'; script-src 'sha384-CnLUyXWQLBGszXV+2FYzgUoQTl3L4CsvntO/BpzsjGO3089jcLO2V+fbBuwQcY+n'; style-src 'self'; connect-src 'self' https://metrosense-bff-iliuta.netlify.app; img-src 'self' https://tile.openstreetmap.org; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'self'; script-src 'sha384-kg+XZ1UkBjA6UdGBeHW7W86OD2Y14KU7CZMz4Fw4tITL5MMEgA5/2z/pc+4yzT4P' 'sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL'; style-src 'self' 'unsafe-inline'; worker-src blob:; connect-src 'self' https://metrosense-bff-iliuta.netlify.app https://tiles.openfreemap.org; img-src 'self' data: blob: https://tiles.openfreemap.org; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"

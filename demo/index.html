@@ -6,11 +6,13 @@
   <meta name="robots" content="noindex, noarchive">
   <meta name="description" content="Explore Bucharest metro stations and view sample service alerts.">
   <link rel="canonical" href="https://iliutastoica.github.io/metrosense-demo/">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://metrosense-bff-iliuta.netlify.app; img-src 'self' https://tile.openstreetmap.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src blob:; connect-src 'self' https://metrosense-bff-iliuta.netlify.app https://tiles.openfreemap.org; img-src 'self' data: blob: https://tiles.openfreemap.org; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="metrosense-api-base" content="https://metrosense-bff-iliuta.netlify.app">
   <title>MetroSense demo · Station lookup and alerts</title>
+  <link rel="stylesheet" href="./vendor/maplibre-gl.css">
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js" integrity="sha384-CnLUyXWQLBGszXV+2FYzgUoQTl3L4CsvntO/BpzsjGO3089jcLO2V+fbBuwQcY+n"></script>
+  <script defer src="./vendor/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL"></script>
+  <script type="module" src="./app.js" integrity="sha384-kg+XZ1UkBjA6UdGBeHW7W86OD2Y14KU7CZMz4Fw4tITL5MMEgA5/2z/pc+4yzT4P"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to station lookup</a>
@@ -31,7 +33,7 @@
     <section class="network" aria-labelledby="network-title">
         <h2 id="network-title">Bucharest metro map</h2>
         <p>Explore Bucharest streets and metro routes. Drag to pan, pinch to zoom, or use the controls. Choose a station below for its details.</p>
-        <p>Metro line colors follow Metrorex: M1 yellow, M2 blue, M3 red, M4 green and M5 orange. Small white squares show estimated train positions from the published timetable; they are not live positions. Trips with implausible timings are omitted.</p>
+        <p>Metro line colors follow Metrorex: M1 yellow, M2 blue, M3 red, M4 green and M5 orange. Departure times come from a timetable snapshot. Some times are estimated and are not live.</p>
         <p id="train-status" class="count" role="status">Loading scheduled trains…</p>
         <p id="network-status" class="count" role="status">Loading map…</p>
         <div class="map-controls" role="group" aria-label="Map navigation">
@@ -43,11 +45,18 @@
           <button type="button" data-map-action="right" aria-label="Pan right">→</button>
           <button type="button" data-map-action="reset">Reset view</button>
         </div>
+        <button type="button" id="buildings-toggle" aria-pressed="false">Show 3D buildings</button>
+        <div class="history-controls">
+          <label for="history-year">Metro network history</label>
+          <input id="history-year" type="range" min="1979" max="2026" value="2026" step="1">
+          <output id="history-label" for="history-year">2026 · Current network</output>
+          <p>Historical sections connect stations schematically using present-day locations. Buildings and streets show the present day. <a href="https://www.urbanrail.net/eu/ro/buc/bucurest.htm">Opening dates</a></p>
+        </div>
         <p id="tile-status" class="count" role="status"></p>
-        <svg id="network-map" class="network-map" viewBox="0 0 800 520" role="img" aria-labelledby="map-title map-description"><title id="map-title">Bucharest metro and streets</title><desc id="map-description">Metro routes and stations are shown over an OpenStreetMap street map. Choose a station below for its details.</desc></svg>
+        <div id="network-map" class="network-map" aria-label="Interactive map of Bucharest metro"></div>
         <label for="map-station">Choose a station on the map</label>
         <select id="map-station"><option value="">Select a station</option></select>
-        <p class="map-credit">Data source: <a href="https://gtfs.tpbi.ro/regional/">TPBI (Transport Public București-Ilfov)</a>. Train positions are estimated between scheduled stations, not live. © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></p>
+        <p class="map-credit">Data source: <a href="https://gtfs.tpbi.ro/regional/">TPBI (Transport Public București-Ilfov)</a>. Departure times are timetable estimates, not live. © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></p>
     </section>
     <noscript><p class="empty">Enable JavaScript to search stations and filter the sample alerts.</p></noscript>
     <button id="retry-api" class="retry" type="button" hidden>Retry loading sample data</button>
