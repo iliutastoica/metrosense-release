@@ -8,6 +8,8 @@ const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/app.js', ['app.js', 'text/javascript']],
   ['/styles.css', ['styles.css', 'text/css']],
+  ['/vendor/maplibre-gl.js', ['vendor/maplibre-gl.js', 'text/javascript']],
+  ['/vendor/maplibre-gl.css', ['vendor/maplibre-gl.css', 'text/css']],
 ]);
 
 createServer(async (req, res) => {
